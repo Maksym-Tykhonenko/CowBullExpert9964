@@ -14,63 +14,46 @@ import {WebView} from 'react-native-webview';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {useIsFocused} from '@react-navigation/native';
 
-const ProdView = ({navigation, route}) => {
-  const isFocused = useIsFocused();
-
-  const [product, setProduct] = useState(route.params?.product);
-  //const [timeStampUserId, setTimeStampUserId] = useState(
-  //  route.params?.timeStampUserId,
-  //);
-
+const ProdView = ({route}) => {
+  const [product] = useState(route.params?.product);
   const [customUserAgent] = useState(route.params?.customUserAgent);
+
+  const refWebview = useRef(null);
 
   const [redirectUrl, setRedirectUrl] = useState(product);
   const [checkNineUrl, setCheckNineUrl] = useState();
 
-  const [isLoading, setIsLoading] = useState(true); // Стан завантаження
+  const [isLoading, setIsLoading] = useState(true);
 
-  const externalAppOpenedRef = useRef(false);
-  const loadingTimeoutRef = useRef(null);
-  const gameTransitionRef = useRef(false);
+    const externalAppOpenedRef = useRef(false);
+    const loadingTimeoutRef = useRef(null);
 
-  const refWebview = useRef(null);
+  console.log('My product Url in WebView ==>', product);
 
-  useEffect(() => {
-    const subscription = AppState.addEventListener('change', nextState => {
-      //console.log('APP STATE ==>', nextState);
+    useEffect(() => {
+        const subscription = AppState.addEventListener('change', nextState => {
+            console.log('APP STATE ==>', nextState);
 
-      if (nextState === 'active' && externalAppOpenedRef.current) {
-        externalAppOpenedRef.current = false;
+            if (nextState === 'active' && externalAppOpenedRef.current) {
+                externalAppOpenedRef.current = false;
 
-        if (loadingTimeoutRef.current) {
-          clearTimeout(loadingTimeoutRef.current);
-          loadingTimeoutRef.current = null;
-        }
+                if (loadingTimeoutRef.current) {
+                    clearTimeout(loadingTimeoutRef.current);
+                    loadingTimeoutRef.current = null;
+                }
 
-        setIsLoading(false);
-      }
-    });
+                setIsLoading(false);
+            }
+        });
 
-    return () => {
-      subscription.remove();
+        return () => {
+            subscription.remove();
 
-      if (loadingTimeoutRef.current) {
-        clearTimeout(loadingTimeoutRef.current);
-      }
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!isFocused) {
-      if (loadingTimeoutRef.current) {
-        clearTimeout(loadingTimeoutRef.current);
-        loadingTimeoutRef.current = null;
-      }
-
-      externalAppOpenedRef.current = false;
-      setIsLoading(false);
-    }
-  }, [isFocused]);
+            if (loadingTimeoutRef.current) {
+                clearTimeout(loadingTimeoutRef.current);
+            }
+        };
+    }, []);
 
   /**
    * URL-схеми, які дозволено відкривати всередині WebView.
@@ -117,29 +100,29 @@ const ProdView = ({navigation, route}) => {
    * навіть якщо застосунок встановлений. Тому відкриваємо напряму
    * через Linking.openURL, а fallback показуємо тільки в catch.
    */
-  const openExternalUrl = async url => {
-    if (!url) {
-      return;
-    }
+    const openExternalUrl = async url => {
+        if (!url) {
+            return;
+        }
 
-    setIsLoading(false);
-    externalAppOpenedRef.current = true;
+        setIsLoading(false);
+        externalAppOpenedRef.current = true;
 
-    try {
-      //console.log('EXTERNAL URL ==>', url);
+        try {
+            console.log('EXTERNAL URL ==>', url);
 
-      await Linking.openURL(url);
-    } catch (error) {
-      externalAppOpenedRef.current = false;
+            await Linking.openURL(url);
+        } catch (error) {
+            externalAppOpenedRef.current = false;
 
-      console.warn('Unable to open external URL:', url, error);
+            console.warn('Unable to open external URL:', url, error);
 
-      //Alert.alert(
-      //  'App not installed',
-      //  'There is no application installed to open this link.',
-      //);
-    }
-  };
+            Alert.alert(
+                'App not installed',
+                'There is no application installed to open this link.',
+            );
+        }
+    };
 
   /**
    * FIX: окремі provider/bank URL треба перетворювати
@@ -161,9 +144,7 @@ const ProdView = ({navigation, route}) => {
     if (normalizedUrl.includes('cibconline.cibc.com')) {
       const emtId = getParamFromUrl(url, 'emtId');
       if (emtId) {
-        openExternalUrl(
-          `cibcbanking://requestetransfer?etransfertoken=${emtId}`,
-        );
+        openExternalUrl(`cibcbanking://requestetransfer?etransfertoken=${emtId}`);
         return true;
       }
     }
@@ -190,9 +171,7 @@ const ProdView = ({navigation, route}) => {
       const paymentId = getParamFromUrl(url, 'paymentId');
       const type = getParamFromUrl(url, 'type');
       if (paymentId && type) {
-        openExternalUrl(
-          `conexus://etransfers?type=${type}&paymentId=${paymentId}`,
-        );
+        openExternalUrl(`conexus://etransfers?type=${type}&paymentId=${paymentId}`);
         return true;
       }
     }
@@ -242,7 +221,7 @@ const ProdView = ({navigation, route}) => {
   const handleNavigationStateChange = navState => {
     const url = navState?.url || '';
 
-    //console.log('NavigationState ==>', navState);
+    console.log('NavigationState ==>', navState);
 
     if (
       url.includes(
@@ -258,7 +237,9 @@ const ProdView = ({navigation, route}) => {
       return;
     }
 
-    if (url.includes('https://interac.express-connect.com/cpi?transaction=')) {
+    if (
+      url.includes('https://interac.express-connect.com/cpi?transaction=')
+    ) {
       setRedirectUrl(product);
       return;
     }
@@ -295,224 +276,77 @@ const ProdView = ({navigation, route}) => {
    * javascript -> блокувати
    * всі інші схеми -> зовнішній застосунок
    */
-  const isLikelyGameUrl = url => {
-    if (!url) {
-      return false;
-    }
-
-    const normalizedUrl = url.toLowerCase();
-
-    return (
-      normalizedUrl.includes('betsoftgaming.com') ||
-      normalizedUrl.includes('/game/') ||
-      normalizedUrl.includes('/games/') ||
-      normalizedUrl.includes('/slot/') ||
-      normalizedUrl.includes('/slots/') ||
-      normalizedUrl.includes('gameid=') ||
-      normalizedUrl.includes('gameserverurl=') ||
-      normalizedUrl.includes('template.jsp') ||
-      normalizedUrl.includes('launchgame') ||
-      normalizedUrl.includes('game-launch') ||
-      normalizedUrl.includes('game_launch')
-    );
-  };
-
-  const openGameWebView = gameUrl => {
-    if (!gameUrl || gameTransitionRef.current) {
-      return;
-    }
-
-    gameTransitionRef.current = true;
-    setIsLoading(false);
-
-    /*
-     * Виносимо reset із поточного callback WebView
-     * у наступний цикл JS.
-     */
-    setTimeout(() => {
-      navigation.reset({
-        index: 0,
-        routes: [
-          {
-            name: 'GameView',
-            params: {
-              url: gameUrl,
-              customUserAgent,
-              product,
-              //timeStampUserId,
-              responseToPushPermition: route.params?.responseToPushPermition,
-            },
-          },
-        ],
-      });
-    }, 0);
-  };
-
   const onShouldStartLoadWithRequest = event => {
-    const url = event?.url || '';
-    const mainDocumentURL = event?.mainDocumentURL || '';
+    const url = event?.url;
 
-    //console.log('onShouldStartLoadWithRequest ==>', {
-    //  url,
-    //  mainDocumentURL,
-    //  navigationType: event?.navigationType,
-    //});
+    console.log('onShouldStartLoadWithRequest ==>', event);
 
     if (!url) {
       setIsLoading(false);
       return false;
     }
 
-    const normalizedUrl = url.toLowerCase();
-    const normalizedMainDocumentURL = mainDocumentURL.toLowerCase();
-
-    /*
-     * URL відрізняється від головного документа:
-     * найімовірніше це iframe або дочірній frame.
-     */
-    const isSubframeRequest =
-      Boolean(normalizedMainDocumentURL) &&
-      normalizedUrl !== normalizedMainDocumentURL;
-
-    if (
-      isSubframeRequest &&
-      isLikelyGameUrl(url) &&
-      !gameTransitionRef.current
-    ) {
-      //console.log('IFRAME GAME URL ==>', {
-      //  url,
-      //  mainDocumentURL,
-      //});
-
-      openGameWebView(url);
-
-      /*
-       * Не дозволяємо iframe гри завантажитися
-       * всередині ProductScreen.
-       */
-      return false;
-    }
-
     if (isJavascriptScheme(url)) {
-      //console.log('BLOCKED JAVASCRIPT URL ==>', url);
+      console.log('BLOCKED JAVASCRIPT URL ==>', url);
       setIsLoading(false);
       return false;
     }
 
     if (handleBankRedirect(url)) {
+      // FIX: навігацію в WebView скасовуємо, loader ховаємо,
+      // бо далі користувач іде в native banking app.
       setIsLoading(false);
       return false;
     }
 
     if (isWebViewScheme(url)) {
+      console.log('WEBVIEW URL ==>', url);
       return true;
     }
 
     openExternalUrl(url);
+    // FIX: зовнішня схема не дасть onLoadEnd у WebView,
+    // тому loader треба прибрати вручну.
     setIsLoading(false);
 
+    // Не дозволяємо WebView обробляти зовнішню схему.
     return false;
   };
 
   /**
    * Обробка window.open / target="_blank".
-   *
-   * Звичайні http/https popup URL відкриваємо
-   * в окремому GameWebView.
-   *
-   * Головний ProductScreen при цьому не змінює свій URL
-   * і зберігає сторінку казино, авторизацію та історію.
    */
   const handleOpenWindow = event => {
     const targetUrl = event?.nativeEvent?.targetUrl;
 
-    // Alert.alert('ON OPEN WINDOW', targetUrl || 'targetUrl порожній');
-
-    //console.log('ProductScreen onOpenWindow targetUrl ==>', targetUrl);
+    console.log('onOpenWindow targetUrl ==>', targetUrl);
 
     if (!targetUrl) {
       setIsLoading(false);
       return;
     }
 
-    const normalizedUrl = targetUrl.toLowerCase();
-
-    /*
-     * about:blank часто створюється як технічне popup-вікно.
-     * Його не можна відкривати як окрему гру.
-     */
-    if (normalizedUrl === 'about:blank') {
-      //console.log('IGNORED ABOUT:BLANK POPUP');
-      setIsLoading(false);
-      return;
-    }
-
     if (isJavascriptScheme(targetUrl)) {
-      //console.log('BLOCKED JAVASCRIPT WINDOW ==>', targetUrl);
+      console.log('BLOCKED JAVASCRIPT WINDOW ==>', targetUrl);
       setIsLoading(false);
       return;
     }
 
-    /*
-     * Банківські URL обробляємо до переходу в GameWebView.
-     */
     if (handleBankRedirect(targetUrl)) {
+      // FIX: target=_blank/window.open для банків обробляємо так само,
+      // як звичайну навігацію, без зависання поточного WebView.
       setIsLoading(false);
       return;
     }
 
-    /*
-     * Усі звичайні target="_blank" / window.open URL
-     * відкриваємо в окремому React Navigation screen.
-     */
-    if (
-      normalizedUrl.startsWith('http://') ||
-      normalizedUrl.startsWith('https://')
-    ) {
-      setIsLoading(false);
-
-      //Alert.alert(
-      //  'OPEN GAME',
-      //  'Зараз ProductScreen має знищитися, а GameWebView — створитися',
-      //);
-
-      navigation.reset({
-        index: 0,
-        routes: [
-          {
-            name: 'GameView',
-            params: {
-              url: targetUrl,
-              customUserAgent,
-
-              product,
-              //timeStampUserId,
-              responseToPushPermition: route.params?.responseToPushPermition,
-            },
-          },
-        ],
-      });
-
+    if (isWebViewScheme(targetUrl)) {
+      navigateWebViewToUrl(targetUrl);
       return;
     }
 
-    /*
-     * blob/data URL прив’язані до JS-контексту головного WebView.
-     * Їх неможливо коректно передати в новий WKWebView.
-     */
-    if (
-      normalizedUrl.startsWith('blob:') ||
-      normalizedUrl.startsWith('data:')
-    ) {
-      //console.log('IGNORED TECHNICAL POPUP URL ==>', targetUrl);
-      setIsLoading(false);
-      return;
-    }
-
-    /*
-     * Усі інші схеми пробуємо відкрити через нативний застосунок.
-     */
     openExternalUrl(targetUrl);
+    // FIX: якщо window.open веде у native app, WebView не завжди
+    // віддає onLoadEnd, тому loader прибираємо тут.
     setIsLoading(false);
   };
 
@@ -538,36 +372,36 @@ const ProdView = ({navigation, route}) => {
     refWebview.current?.reload();
   };
 
-  const handleLoadingStart = syntheticEvent => {
-    const url = syntheticEvent?.nativeEvent?.url || '';
+    const handleLoadingStart = syntheticEvent => {
+        const url = syntheticEvent?.nativeEvent?.url || '';
 
-    //console.log('LOAD START ==>', url);
+        console.log('LOAD START ==>', url);
 
-    if (externalAppOpenedRef.current) {
-      setIsLoading(false);
-      return;
-    }
+        if (externalAppOpenedRef.current) {
+            setIsLoading(false);
+            return;
+        }
 
-    setIsLoading(true);
+        setIsLoading(true);
 
-    if (loadingTimeoutRef.current) {
-      clearTimeout(loadingTimeoutRef.current);
-    }
+        if (loadingTimeoutRef.current) {
+            clearTimeout(loadingTimeoutRef.current);
+        }
 
-    loadingTimeoutRef.current = setTimeout(() => {
-      console.warn('WebView loading timeout ==>', url);
-      setIsLoading(false);
-    }, 10000);
-  };
+        loadingTimeoutRef.current = setTimeout(() => {
+            console.warn('WebView loading timeout ==>', url);
+            setIsLoading(false);
+        }, 10000);
+    };
 
-  const handleLoadingEnd = () => {
-    if (loadingTimeoutRef.current) {
-      clearTimeout(loadingTimeoutRef.current);
-      loadingTimeoutRef.current = null;
-    }
+    const handleLoadingEnd = () => {
+        if (loadingTimeoutRef.current) {
+            clearTimeout(loadingTimeoutRef.current);
+            loadingTimeoutRef.current = null;
+        }
 
-    setIsLoading(false);
-  };
+        setIsLoading(false);
+    };
 
   const LoadingIndicatorView = () => (
     <View
@@ -601,42 +435,35 @@ const ProdView = ({navigation, route}) => {
   }
 
   return (
-    <SafeAreaView style={{flex: 1, backgroundColor: '#191d24'}}>
-      {isLoading && <LoadingIndicatorView />}
+      <SafeAreaView style={{ flex: 1, backgroundColor: '#191d24' }}>
+          
+        {isLoading && <LoadingIndicatorView />}
 
-      {isFocused ? (
-        <WebView
-          ref={refWebview}
-          source={{uri: product}}
-          userAgent={customUserAgent}
-          originWhitelist={['*']}
-          onShouldStartLoadWithRequest={onShouldStartLoadWithRequest}
-          onNavigationStateChange={handleNavigationStateChange}
-          onOpenWindow={handleOpenWindow}
-          onError={handleWebViewError}
-          onLoadStart={handleLoadingStart}
-          onLoadEnd={handleLoadingEnd}
-          sharedCookiesEnabled
-          thirdPartyCookiesEnabled
-          textZoom={100}
-          allowsBackForwardNavigationGestures
-          domStorageEnabled
-          javaScriptEnabled
-          allowsInlineMediaPlayback
-          setSupportMultipleWindows={false}
-          mediaPlaybackRequiresUserAction={false}
-          allowFileAccess
-          javaScriptCanOpenWindowsAutomatically
-          style={{flex: 1}}
-        />
-      ) : (
-        <View
-          style={{
-            flex: 1,
-            backgroundColor: '#191d24',
-          }}
-        />
-      )}
+          
+      <WebView
+        ref={refWebview}
+        source={{uri: product}}
+        userAgent={customUserAgent}
+        originWhitelist={['*']}
+        onShouldStartLoadWithRequest={onShouldStartLoadWithRequest}
+        onNavigationStateChange={handleNavigationStateChange}
+        onOpenWindow={handleOpenWindow}
+        onError={handleWebViewError}
+        onLoadStart={handleLoadingStart}
+        onLoadEnd={handleLoadingEnd}
+        textZoom={100}
+        allowsBackForwardNavigationGestures
+        domStorageEnabled
+        javaScriptEnabled
+        allowsInlineMediaPlayback
+        setSupportMultipleWindows={false}
+        mediaPlaybackRequiresUserAction={false}
+        allowFileAccess
+        javaScriptCanOpenWindowsAutomatically
+        style={{flex: 1}}
+      />
+
+      
 
       <View
         style={{
@@ -669,5 +496,4 @@ const ProdView = ({navigation, route}) => {
     </SafeAreaView>
   );
 };
-
 export default ProdView;

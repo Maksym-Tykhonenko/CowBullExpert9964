@@ -15,7 +15,6 @@ const Stack = createNativeStackNavigator();
 import {LogLevel, OneSignal} from 'react-native-onesignal';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import DeviceInfo from 'react-native-device-info';
-import GameView from '../screens/GameView';
 import ProdView from '../screens/ProdView';
 
 
@@ -545,16 +544,6 @@ export function AppNavigator({
             name="ProdView"
             component={ProdView}
             options={{headerShown: false}}
-          />
-          <Stack.Screen
-            name="GameView"
-            component={GameView}
-            options={{
-              headerShown: false,
-              animation: 'slide_from_right',
-              presentation: 'card',
-              gestureEnabled: true,
-            }}
           />
         </Stack.Navigator>
       );
